@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student ID Card Service Request Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 1rem/1.55 system-ui, sans-serif; color: #18273c; background: #eef3f8; }
+    header { background: #132b49; color: white; }
+    .wrap { max-width: 960px; margin: auto; padding: 1rem 1.25rem; }
+    header strong { display: block; margin-bottom: .65rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .35rem; }
+    nav a { color: white; padding: .35rem .65rem; border-radius: .3rem; }
+    nav a[aria-current], nav a:hover { background: #315173; }
+    main section { background: white; border: 1px solid #d4dfea; border-radius: .65rem; padding: clamp(1rem, 4vw, 2rem); }
+    h1, h2 { line-height: 1.2; margin-top: 0; }
+    h1 { font-size: clamp(1.65rem, 5vw, 2.4rem); }
+    p { max-width: 66ch; }
+    .button, button { display: inline-block; padding: .55rem .85rem; background: #1956a1; color: white; border: 0; border-radius: .35rem; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .button:hover, button:hover { background: #143f78; }
+    :focus-visible { outline: 3px solid #ac5900; outline-offset: 3px; }
+    form { display: grid; gap: .85rem; max-width: 640px; }
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: .85rem; }
+    label { display: block; font-weight: 600; }
+    input, select, textarea { display: block; width: 100%; margin-top: .25rem; padding: .55rem; border: 1px solid #8094aa; border-radius: .35rem; background: white; color: inherit; font: inherit; }
+    textarea { resize: vertical; }
+    form button { justify-self: start; }
+    .message:empty { display: none; }
+    .message { padding: .75rem; background: #eaf2fb; border-radius: .35rem; overflow-wrap: anywhere; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: .65rem; border-bottom: 1px solid #d4dfea; }
+    th { background: #eef3f8; }
+    td select { min-width: 8rem; margin: 0; }
+    .status { display: inline-block; padding: .15rem .5rem; border-radius: .3rem; font-weight: 600; }
+    .pending { background: #fff1cc; color: #684400; }
+    .approved { background: #daf2e4; color: #175438; }
+    .rejected { background: #fde1e3; color: #842a33; }
+    footer { color: #43566b; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <strong>Student ID Card Services</strong>
+      <nav aria-label="Main navigation">
+        <a href="#home">Home</a>
+        <a href="#request">Request ID Card</a>
+        <a href="#track">Track Request</a>
+        <a href="#dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="home">
+      <h1>Student ID Card Service Request Portal</h1>
+      <p>Request your first student ID card, replace a lost or damaged card, or correct details on your existing card.</p>
+      <p>Keep the reference number you receive after submitting. Use it to track your request or find it in the dashboard.</p>
+      <a class="button" href="#request">Request ID Card</a>
+    </section>
+
+    <section id="request" hidden>
+      <h2>Request ID Card</h2>
+      <p>Complete all fields to submit your request.</p>
+      <form id="request-form">
+        <div class="fields">
+          <label>Student name
+            <input name="studentName" autocomplete="name" required>
+          </label>
+          <label>Registration number
+            <input name="registrationNumber" required>
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="email" required>
+          </label>
+          <label>Department
+            <input name="department" required>
+          </label>
+        </div>
+        <label>Request type
+          <select name="type" required>
+            <option value="">Select a request type</option>
+            <option>New ID Card</option>
+            <option>Replacement ID Card</option>
+            <option>Correction of ID Card</option>
+          </select>
+        </label>
+        <label>Reason
+          <textarea name="reason" rows="4" required></textarea>
+        </label>
+        <button type="submit">Submit request</button>
+      </form>
+      <p id="request-message" class="message" role="status"></p>
+    </section>
+
+    <section id="track" hidden>
+      <h2>Track Request</h2>
+      <form id="track-form">
+        <label>Request reference
+          <input name="reference" placeholder="For example, ID-0001" required>
+        </label>
+        <button type="submit">Check status</button>
+      </form>
+      <p id="track-message" class="message" role="status"></p>
+    </section>
+
+    <section id="dashboard" hidden>
+      <h2>Dashboard</h2>
+      <p>Review requests saved in this browser. Use the demo status controls to simulate how an office would update a request.</p>
+      <p id="dashboard-message" class="message" role="status"></p>
+      <div id="request-table" class="table-wrap" tabindex="0" role="region" aria-label="Submitted requests" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Reference</th>
+              <th scope="col">Student</th>
+              <th scope="col">Request type</th>
+              <th scope="col">Status</th>
+              <th scope="col">Demo status update</th>
+            </tr>
+          </thead>
+          <tbody id="request-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">Requests are saved locally in this browser.</footer>
+
+  <script>
+    const storageKey = 'student-id-card-requests';
+    const statuses = ['Pending', 'Approved', 'Rejected'];
+    const requestForm = document.getElementById('request-form');
+    const trackForm = document.getElementById('track-form');
+    const requestMessage = document.getElementById('request-message');
+    const trackMessage = document.getElementById('track-message');
+    const dashboardMessage = document.getElementById('dashboard-message');
+    const requestTable = document.getElementById('request-table');
+    const requestRows = document.getElementById('request-rows');
+    const sections = document.querySelectorAll('main section');
+    const links = document.querySelectorAll('nav a');
+
+    function readRequests() {
+      return JSON.parse(localStorage.getItem(storageKey) || '[]');
+    }
+
+    function saveRequests(requests) {
+      localStorage.setItem(storageKey, JSON.stringify(requests));
+    }
+
+    function statusBadge(status) {
+      const badge = document.createElement('span');
+      badge.className = 'status ' + status.toLowerCase();
+      badge.textContent = status;
+      return badge;
+    }
+
+    function showPage() {
+      const page = location.hash.slice(1);
+      const activePage = ['home', 'request', 'track', 'dashboard'].includes(page) ? page : 'home';
+      for (const section of sections) {
+        section.hidden = section.id !== activePage;
+      }
+      for (const link of links) {
+        if (link.hash === '#' + activePage) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+      if (activePage === 'dashboard') renderDashboard();
+      if (activePage === 'track' && trackForm.elements.reference.value.trim()) trackRequest();
+    }
+
+    requestForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const request = {};
+      for (const [name, value] of new FormData(requestForm)) {
+        request[name] = value.trim();
+      }
+      if (Object.values(request).some(value => value === '')) {
+        requestMessage.textContent = 'Please complete every field with more than spaces.';
+        return;
+      }
+
+      try {
+        const requests = readRequests();
+        let nextNumber = requests.length + 1;
+        do {
+          request.reference = 'ID-' + String(nextNumber).padStart(4, '0');
+          nextNumber++;
+        } while (requests.some(item => item.reference === request.reference));
+        request.status = 'Pending';
+        requests.push(request);
+        saveRequests(requests);
+
+        requestForm.reset();
+        trackForm.elements.reference.value = request.reference;
+        requestMessage.textContent = 'Request submitted. Your reference is ' + request.reference + '.';
+      } catch {
+        requestMessage.textContent = 'Could not save your request. Check that browser storage is available and try again.';
+      }
+    });
+
+    function trackRequest() {
+      const reference = trackForm.elements.reference.value.trim().toUpperCase();
+      if (!reference) {
+        trackMessage.textContent = 'Enter your request reference.';
+        return;
+      }
+
+      try {
+        const request = readRequests().find(item => item.reference === reference);
+        if (!request) {
+          trackMessage.textContent = 'No request with that reference was found in this browser.';
+          return;
+        }
+        trackMessage.textContent = request.reference + ' | ' + request.type + ' | Status: ';
+        trackMessage.appendChild(statusBadge(request.status));
+      } catch {
+        trackMessage.textContent = 'Could not read requests from browser storage.';
+      }
+    }
+
+    trackForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      trackRequest();
+    });
+
+    function renderDashboard() {
+      requestRows.replaceChildren();
+      requestTable.hidden = true;
+
+      try {
+        const requests = readRequests();
+        dashboardMessage.textContent = requests.length ? '' : 'No requests have been submitted yet.';
+
+        for (const request of requests.slice().reverse()) {
+          const row = requestRows.insertRow();
+          row.insertCell().textContent = request.reference;
+          row.insertCell().textContent = request.studentName;
+          row.insertCell().textContent = request.type;
+          const badge = statusBadge(request.status);
+          row.insertCell().appendChild(badge);
+
+          const select = document.createElement('select');
+          select.setAttribute('aria-label', 'Demo status for ' + request.reference);
+          for (const status of statuses) {
+            select.add(new Option(status, status));
+          }
+          select.value = request.status;
+          select.addEventListener('change', function () {
+            updateStatus(request.reference, select, badge);
+          });
+          row.insertCell().appendChild(select);
+        }
+        requestTable.hidden = requests.length === 0;
+      } catch {
+        dashboardMessage.textContent = 'Could not read requests from browser storage.';
+      }
+    }
+
+    function updateStatus(reference, select, badge) {
+      try {
+        const requests = readRequests();
+        const request = requests.find(item => item.reference === reference);
+        request.status = select.value;
+        saveRequests(requests);
+        badge.className = 'status ' + request.status.toLowerCase();
+        badge.textContent = request.status;
+        dashboardMessage.textContent = reference + ' updated to ' + request.status + '.';
+      } catch {
+        select.value = badge.textContent;
+        dashboardMessage.textContent = 'Could not save the status update.';
+      }
+    }
+
+    window.addEventListener('hashchange', showPage);
+    showPage();
+  </script>
+</body>
+</html>
